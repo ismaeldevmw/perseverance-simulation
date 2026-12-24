@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import './mision.js'; // control de misión: telemetría real de Percy (tecla T)
 
 // ---------- Ruido de valor + fbm (sin dependencias) ----------
 function hash2(x, z) {
