@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Perseverance en Marte</title>
+  <style>
+    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #d9a066; }
+    canvas { display: block; }
+    #cargando {
+      position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+      font: 500 18px/1.4 system-ui, sans-serif; color: #3a2010;
+      background: rgba(217, 160, 102, 0.92); z-index: 10;
+      letter-spacing: 0.02em;
+    }
+    #ayuda {
+      position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+      font: 500 14px/1.4 system-ui, sans-serif; color: #fff;
+      background: rgba(42, 24, 14, 0.62); padding: 8px 16px; border-radius: 999px;
+      letter-spacing: 0.03em; user-select: none; z-index: 5;
+    }
+    #ayuda b { font-weight: 700; color: #ffd9a8; }
+  </style>
+</head>
+<body>
+  <div id="cargando">Cargando el Perseverance…</div>
+  <div id="ayuda"><b>W A S D</b> o flechas — conducir &nbsp;·&nbsp; <b>A/D</b> giran también en el sitio</div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
