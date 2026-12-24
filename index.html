@@ -22,6 +22,35 @@
     }
     #ayuda b { font-weight: 700; color: #ffd9a8; }
 
+    /* ---------- Enlace "Saber más" (icono de info, esquina superior derecha) ---------- */
+    #saber-mas {
+      position: fixed; top: 16px; right: 16px; z-index: 5;
+      display: flex; align-items: center; height: 40px; border-radius: 999px;
+      background: rgba(25, 25, 25, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+      color: #ffd9a8; text-decoration: none; user-select: none;
+      font: 600 13px/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+      letter-spacing: 0.02em; overflow: hidden;
+      transition: background-color .2s ease;
+    }
+    #saber-mas:hover { background: rgba(38, 38, 38, 0.95); }
+    #saber-mas:focus-visible { outline: 2px solid #ffd9a8; outline-offset: 2px; }
+    #saber-mas .icono {
+      width: 40px; height: 40px; flex: none;
+      display: grid; place-items: center;
+    }
+    #saber-mas .icono svg { width: 18px; height: 18px; display: block; }
+    #saber-mas .texto {
+      max-width: 0; opacity: 0; white-space: nowrap;
+      padding: 0;
+      transition: max-width .28s ease, opacity .28s ease .05s, padding .28s ease;
+    }
+    #saber-mas:hover .texto,
+    #saber-mas:focus-visible .texto {
+      max-width: 140px; opacity: 1; padding-right: 16px;
+    }
+
     /* ---------- Control de misión (telemetría estilo Open MCT) ---------- */
     #mision {
       position: fixed; top: 16px; left: 16px; z-index: 5;
@@ -63,6 +92,16 @@
 <body>
   <div id="cargando">Cargando el Perseverance…</div>
   <div id="ayuda"><b>W A S D</b> o flechas — conducir &nbsp;·&nbsp; <b>A/D</b> giran también en el sitio &nbsp;·&nbsp; <b>T</b> control de misión</div>
+  <a id="saber-mas" href="map-project-artifact.html">
+    <span class="icono" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9.5"></circle>
+        <line x1="12" y1="11" x2="12" y2="16.5"></line>
+        <circle cx="12" cy="7.5" r="0.9" fill="currentColor" stroke="none"></circle>
+      </svg>
+    </span>
+    <span class="texto">Saber más</span>
+  </a>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

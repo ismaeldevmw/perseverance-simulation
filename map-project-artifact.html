@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Perseverance en Marte</title>
+<meta name="claude:search" content="Documentación del proyecto perseverancia: cómo funciona la simulación 3D del rover Perseverance de la NASA en el navegador. Incluye el stack (Vite, Three.js, Playwright), diagramas del terreno procedural, del bucle de conducción y de la telemetría con datos reales de la misión, la estructura del repositorio y cómo ejecutar y verificar el proyecto." />
+<meta name="claude:viewport-fit-sides" content="cover" />
+<link rel="icon" href="data:," /><!-- evita el 404 de favicon.ico en la consola -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" />
+<style>
+/* Layout: documento técnico de una columna (max 900px), diagramas SVG a lo ancho con scroll propio.
+   Luz: papel cálido neutro + óxido marciano. Oscuridad: marrón profundo + óxido claro. */
+:root {
+  --bg: #f7f4ef;
+  --fg: #241a12;
+  --muted: #7c6a59;
+  --accent: #b04a17;
+  --line: #e2d9cc;
+  --card: #fffdf9;
+  --code: #efe9df;
+  --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --disp: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1a1410;
+    --fg: #ece2d6;
+    --muted: #a18d7a;
+    --accent: #e5763a;
+    --line: #342a21;
+    --card: #221b15;
+    --code: #241d17;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1a1410;
+  --fg: #ece2d6;
+  --muted: #a18d7a;
+  --accent: #e5763a;
+  --line: #342a21;
+  --card: #221b15;
+  --code: #241d17;
+  color-scheme: dark;
+}
+body {
+  font: 400 15.5px/1.65 var(--sans);
+  background: var(--bg);
+  color: var(--fg);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 3.2rem 3rem;
+}
+.wrap { max-width: 900px; margin-inline: auto; }
+p { max-width: 68ch; }
+a { color: var(--accent); }
+
+/* ---------- cabecera ---------- */
+.kicker {
+  font: 600 11px/1 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin: 0 0 0.9rem;
+}
+h1 {
+  font: 700 clamp(30px, 6vw, 46px)/1.08 var(--disp);
+  letter-spacing: -0.01em;
+  margin: 0 0 1rem;
+  text-wrap: balance;
+}
+.lead { font-size: 17.5px; max-width: 62ch; margin: 0 0 1.4rem; }
+.chips { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 0.4rem; padding: 0; }
+.chips li {
+  font: 500 12px/1 var(--mono);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 12px;
+  background: var(--card);
+}
+
+/* ---------- secciones ---------- */
+section { margin-top: 3.4rem; }
+h2 {
+  font: 600 23px/1.2 var(--disp);
+  margin: 0 0 0.4rem;
+  padding-top: 1.6rem;
+  border-top: 1px solid var(--line);
+  text-wrap: balance;
+}
+h3 { font: 600 17px/1.3 var(--disp); margin: 2rem 0 0.5rem; }
+section > p { margin: 0.7rem 0; }
+
+/* ---------- ficha técnica ---------- */
+dl.ficha { display: grid; grid-template-columns: max-content 1fr; gap: 0.55rem 1.4rem; margin: 1.2rem 0 0; }
+dl.ficha dt { font: 600 12.5px/1.5 var(--mono); color: var(--accent); white-space: nowrap; }
+dl.ficha dd { margin: 0; font-size: 14.5px; }
+
+/* ---------- figuras ---------- */
+figure { margin: 1.6rem 0 0.4rem; }
+.fig-scroll { overflow-x: auto; }
+.fig-scroll svg { display: block; min-width: 620px; max-width: 100%; height: auto; }
+figcaption { font-size: 13px; color: var(--muted); margin-top: 0.7rem; max-width: 70ch; }
+
+/* svg: cajas y flujos */
+.dg text { font-family: var(--mono); fill: currentColor; }
+.dg .t { font-size: 12.5px; font-weight: 600; }
+.dg .s { font-size: 11px; fill: var(--muted); }
+.dg .lbl { font-size: 11px; fill: var(--muted); }
+.dg .hdr { font-size: 11px; font-weight: 600; letter-spacing: 0.1em; fill: var(--muted); }
+.dg .box { fill: var(--card); stroke: var(--line); stroke-width: 1; }
+.dg .band { fill: none; stroke: var(--line); stroke-width: 1; }
+.dg .flow { stroke: currentColor; stroke-width: 1.5; fill: none; }
+.dg .acc { stroke: var(--accent); }
+.dg .accbox { stroke: var(--accent); }
+
+/* ---------- código y árbol ---------- */
+pre {
+  font: 400 13px/1.6 var(--mono);
+  background: var(--code);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px 18px;
+  overflow-x: auto;
+  margin: 1rem 0;
+}
+pre .c { color: var(--muted); }
+code { font: 400 0.88em var(--mono); background: var(--code); border-radius: 5px; padding: 1px 5px; }
+
+/* ---------- tablas ---------- */
+table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: 14px; }
+th { font: 600 11.5px/1.4 var(--mono); text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); text-align: left; }
+th, td { border-bottom: 1px solid var(--line); padding: 8px 14px 8px 0; vertical-align: top; }
+td kbd {
+  font: 600 12px/1 var(--mono);
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  padding: 3px 7px;
+  background: var(--card);
+}
+
+/* ---------- nota ---------- */
+aside {
+  border-left: 3px solid var(--accent);
+  background: var(--card);
+  border-radius: 0 10px 10px 0;
+  padding: 12px 18px;
+  font-size: 14px;
+  margin: 1.2rem 0;
+}
+aside p { margin: 0; }
+
+footer {
+  margin-top: 3.6rem;
+  padding-top: 1.4rem;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--muted);
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+<header id="cabecera">
+  <p class="kicker">Documentación del proyecto · perseverancia</p>
+  <h1>Perseverance en Marte</h1>
+  <p class="lead">Una simulación 3D del rover Perseverance que corre por completo en el navegador:
+  el modelo oficial de la NASA a escala real, un terreno marciano generado proceduralmente y un
+  panel de control de misión con telemetría real — el odómetro del rover, la elevación de Jezero
+  y el tiempo que tarda hoy una señal de radio en llegar de la Tierra a Marte.</p>
+  <ul class="chips">
+    <li>Vite 6</li>
+    <li>Three.js 0.171</li>
+    <li>Playwright</li>
+    <li>GLB NASA · Draco</li>
+    <li>sin backend</li>
+  </ul>
+</header>
+
+<section id="que-hace">
+  <h2>Qué construye este proyecto</h2>
+  <p>Todo el cómputo ocurre en el cliente: no hay servidor de aplicaciones ni base de datos.
+  El terreno, la física simplificada del vehículo y hasta las órbitas planetarias se calculan
+  en el navegador a partir de una sola función de altura y de constantes astronómicas.</p>
+  <dl class="ficha">
+    <dt>terreno</dt>
+    <dd>480 × 480 m de dunas con ruido fbm escrito a mano; malla de 257 × 257 vértices con color por vértice y 130 rocas instanciadas.</dd>
+    <dt>rover</dt>
+    <dd>El GLB oficial de la NASA, comprimido con Draco, normalizado a la escala real del vehículo (2,7 m de vía entre ruedas).</dd>
+    <dt>conducción</dt>
+    <dd>Skid-steer como el rover real: gira también sobre su eje, se tumba sobre las pendientes y deja huellas de ruedas sobre el suelo.</dd>
+    <dt>telemetría</dt>
+    <dd>Cuatro datos reales de la misión: tres vienen del historial de manejos de la NASA y uno — el tiempo de luz — se calcula en vivo con elementos keplerianos del JPL.</dd>
+    <dt>verificación</dt>
+    <dd>Un script de Playwright abre la página, exige cero errores de consola y comprueba que los datos estén en rangos plausibles de la misión.</dd>
+  </dl>
+</section>
+
+<section id="stack">
+  <h2>El stack, capa por capa</h2>
+  <p>Solo tres dependencias declaradas: <code>three</code> para render, <code>vite</code> como
+  dev server y bundler, y <code>playwright</code> como dependencia de desarrollo para las
+  verificaciones. Vite sirve los módulos y la carpeta <code>public/</code>, donde viven el
+  modelo GLB, el decodificador Draco y la copia local de los waypoints.</p>
+
+  <figure>
+    <div class="fig-scroll">
+      <svg class="dg" viewBox="0 0 760 240" role="img" aria-label="Diagrama de capas: en el navegador, index.html aloja src/main.js (escena Three.js sobre WebGL) y src/mision.js (panel de telemetría con DOM y Canvas 2D); main.js importa mision.js. Debajo, el dev server de Vite en el puerto 5173 sirve los módulos ES y la carpeta public con el modelo GLB, el decodificador Draco y el respaldo de waypoints.">
+        <defs>
+          <marker id="ar1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" fill="context-stroke" />
+          </marker>
+        </defs>
+        <rect class="band" x="20" y="20" width="720" height="100" rx="10" />
+        <text class="hdr" x="36" y="40">NAVEGADOR — INDEX.HTML</text>
+        <rect class="box" x="36" y="54" width="310" height="54" rx="8" />
+        <text class="t" x="52" y="76">src/main.js</text>
+        <text class="s" x="52" y="94">escena Three.js · canvas WebGL</text>
+        <rect class="box" x="414" y="54" width="310" height="54" rx="8" />
+        <text class="t" x="430" y="76">src/mision.js</text>
+        <text class="s" x="430" y="94">telemetría · DOM + Canvas 2D</text>
+        <line class="flow" x1="346" y1="81" x2="414" y2="81" marker-end="url(#ar1)" />
+        <text class="lbl" x="380" y="71" text-anchor="middle">import</text>
+        <line class="flow" x1="190" y1="168" x2="190" y2="124" marker-end="url(#ar1)" />
+        <line class="flow" x1="560" y1="168" x2="560" y2="124" marker-end="url(#ar1)" />
+        <text class="lbl" x="375" y="150" text-anchor="middle">sirve módulos y assets</text>
+        <rect class="box" x="20" y="168" width="720" height="58" rx="10" />
+        <text class="t" x="36" y="190">VITE — dev server :5173</text>
+        <text class="s" x="36" y="208">módulos ES + /public: perseverance.glb · decodificador draco · respaldo de waypoints</text>
+      </svg>
+    </div>
+    <figcaption>El navegador solo carga un HTML y dos módulos; Vite sirve todo lo demás, incluidos los assets binarios del modelo. La única fuente externa de datos es la NASA, y tiene respaldo local (se ve en el diagrama de telemetría).</figcaption>
+  </figure>
+</section>
+
+<section id="como-funciona">
+  <h2>Cómo funciona</h2>
+
+  <h3>El terreno se fabrica con una función</h3>
+  <p>No hay mapa de alturas ni modelo de terreno: todo sale de <code>alturaTerreno(x, z)</code>,
+  una función pura que compone ruido de valor interpolado en varias octavas. La misma función
+  alimenta la malla, la altura del rover en cada frame, la orientación sobre pendientes y la
+  siembra de las rocas — por eso el rover nunca flota ni se hunde.</p>
+
+  <figure>
+    <div class="fig-scroll">
+      <svg class="dg" viewBox="0 0 780 168" role="img" aria-label="Cadena del terreno procedural: hash2 produce ruido determinista; noiseValor interpola cada celda con smoothstep; fbm suma 3 o 4 octavas con amplitud dividida entre 2; alturaTerreno compone duna de 14 metros más ondulación media más rugosidad fina; y de ahí sale la malla de 256 por 256 sobre 480 metros con colores por vértice. Rama: 130 rocas instanciadas se siembran con la misma alturaTerreno.">
+        <defs>
+          <marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" fill="context-stroke" />
+          </marker>
+          <marker id="ar2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" class="acc" fill="var(--accent)" />
+          </marker>
+        </defs>
+        <rect class="box" x="8" y="30" width="134" height="62" rx="8" />
+        <text class="t" x="20" y="52">hash2(x,z)</text>
+        <text class="s" x="20" y="68">ruido determinista</text>
+        <text class="s" x="20" y="81">sin dependencias</text>
+        <rect class="box" x="166" y="30" width="134" height="62" rx="8" />
+        <text class="t" x="178" y="52">noiseValor</text>
+        <text class="s" x="178" y="68">interpola cada celda</text>
+        <text class="s" x="178" y="81">con smoothstep</text>
+        <rect class="box" x="324" y="30" width="134" height="62" rx="8" />
+        <text class="t" x="336" y="52">fbm</text>
+        <text class="s" x="336" y="68">3–4 octavas</text>
+        <text class="s" x="336" y="81">amplitud ÷ 2</text>
+        <rect class="box" x="482" y="30" width="134" height="62" rx="8" />
+        <text class="t" x="494" y="52">alturaTerreno</text>
+        <text class="s" x="494" y="68">duna (14 m) + media</text>
+        <text class="s" x="494" y="81">+ rugosidad fina</text>
+        <rect class="box" x="640" y="30" width="134" height="62" rx="8" />
+        <text class="t" x="652" y="52">malla 256×256</text>
+        <text class="s" x="652" y="68">480 m · colores</text>
+        <text class="s" x="652" y="81">por vértice</text>
+        <line class="flow" x1="142" y1="61" x2="166" y2="61" marker-end="url(#ar2)" />
+        <line class="flow" x1="300" y1="61" x2="324" y2="61" marker-end="url(#ar2)" />
+        <line class="flow" x1="458" y1="61" x2="482" y2="61" marker-end="url(#ar2)" />
+        <line class="flow" x1="616" y1="61" x2="640" y2="61" marker-end="url(#ar2)" />
+        <rect class="box" x="400" y="118" width="320" height="40" rx="8" />
+        <text class="t" x="416" y="138">130 rocas · InstancedMesh</text>
+        <text class="s" x="416" y="152">sembradas con la misma alturaTerreno()</text>
+        <line class="flow acc" x1="549" y1="92" x2="549" y2="118" stroke-dasharray="5 5" marker-end="url(#ar2a)" />
+      </svg>
+    </div>
+    <figcaption>Una sola función de altura alimenta todo: la malla con colores por vértice, la posición y el tumbo del rover, y la siembra de las rocas.</figcaption>
+  </figure>
+
+  <h3>El bucle de conducción</h3>
+  <p>Cada frame, <code>requestAnimationFrame</code> recorre el mismo ciclo: leer el teclado,
+  integrar la velocidad con suavizado exponencial, recolocar el rover sobre la altura del
+  terreno y construir su orientación muestreando el suelo en cuatro puntos alrededor del
+  vehículo — delante, detrás y a ambos lados — para tumbarlo sobre la pendiente con un
+  <code>slerp</code>. Las huellas se estampan cada 0,5 m en un buffer circular de 900 marcas
+  instanciadas, y la cámara perseguidora sigue con <code>lerp</code> sin meterse bajo las dunas.</p>
+
+  <figure>
+    <div class="fig-scroll">
+      <svg class="dg" viewBox="0 0 800 236" role="img" aria-label="Ciclo de animación: teclado con WASD, flechas y T; conducción con velocidad de hasta 1,6 metros por segundo y giro skid-steer; posición sobre el terreno con límite de 220 metros; luego alturaTerreno de la posición; orientación con 4 muestras del suelo y slerp a la pendiente; huellas una por banda de ruedas cada 0,5 metros; cámara perseguidora con lerp y sombra que sigue al rover; render con Three.js y WebGL; y de vuelta al teclado cada frame por requestAnimationFrame.">
+        <defs>
+          <marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" fill="context-stroke" />
+          </marker>
+          <marker id="ar3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" fill="var(--accent)" />
+          </marker>
+        </defs>
+        <rect class="box" x="30" y="28" width="150" height="58" rx="8" />
+        <text class="t" x="44" y="50">Teclado</text>
+        <text class="s" x="44" y="68">WASD · flechas · T</text>
+        <rect class="box" x="216" y="28" width="170" height="58" rx="8" />
+        <text class="t" x="230" y="50">Conducción</text>
+        <text class="s" x="230" y="68">vel ≤ 1,6 m/s · yaw</text>
+        <text class="s" x="230" y="81">skid-steer</text>
+        <rect class="box" x="412" y="28" width="190" height="58" rx="8" />
+        <text class="t" x="426" y="50">Posición</text>
+        <text class="s" x="426" y="68">sobre el terreno ·</text>
+        <text class="s" x="426" y="81">clamp ±220 m</text>
+        <line class="flow" x1="180" y1="57" x2="216" y2="57" marker-end="url(#ar3)" />
+        <line class="flow" x1="386" y1="57" x2="412" y2="57" marker-end="url(#ar3)" />
+        <path class="flow" d="M 602 57 L 700 57 L 700 140" marker-end="url(#ar3)" />
+        <text class="lbl" x="651" y="46" text-anchor="middle">alturaTerreno(x,z)</text>
+        <rect class="box" x="620" y="140" width="170" height="58" rx="8" />
+        <text class="t" x="634" y="162">Orientación</text>
+        <text class="s" x="634" y="180">4 muestras del suelo</text>
+        <text class="s" x="634" y="193">slerp a la pendiente</text>
+        <rect class="box" x="424" y="140" width="170" height="58" rx="8" />
+        <text class="t" x="438" y="162">Huellas</text>
+        <text class="s" x="438" y="180">una por banda de ruedas</text>
+        <text class="s" x="438" y="193">cada 0,5 m</text>
+        <rect class="box" x="228" y="140" width="170" height="58" rx="8" />
+        <text class="t" x="242" y="162">Cámara + luz</text>
+        <text class="s" x="242" y="180">perseguidora (lerp) ·</text>
+        <text class="s" x="242" y="193">la sombra sigue al rover</text>
+        <rect class="box" x="32" y="140" width="150" height="58" rx="8" />
+        <text class="t" x="46" y="162">Render</text>
+        <text class="s" x="46" y="180">Three.js · WebGL</text>
+        <line class="flow" x1="620" y1="169" x2="598" y2="169" marker-end="url(#ar3)" />
+        <line class="flow" x1="424" y1="169" x2="402" y2="169" marker-end="url(#ar3)" />
+        <line class="flow" x1="228" y1="169" x2="186" y2="169" marker-end="url(#ar3)" />
+        <path class="flow acc" d="M 32 169 L 16 169 L 16 57 L 30 57" marker-end="url(#ar3a)" />
+        <text class="lbl" x="400" y="224" text-anchor="middle">todo el ciclo corre cada frame (requestAnimationFrame · dt limitado a 50 ms)</text>
+      </svg>
+    </div>
+    <figcaption>El ciclo completo de un frame, de la tecla al render: física, pose sobre la pendiente, huellas y cámara, y de vuelta a empezar.</figcaption>
+  </figure>
+
+  <h3>La telemetría: una lista declarativa</h3>
+  <p>El panel de control de misión sigue el patrón de <a href="https://nasa.github.io/openmct/" target="_blank" rel="noopener">Open MCT</a>,
+  el framework de telemetría de la NASA: cada dato se declara una sola vez — nombre, unidad,
+  proveedor, color y la función que lo mide sobre un waypoint — en una lista llamada
+  <code>DATOS</code>. El panel se construye solo desde esa lista; añadir un dato nuevo es
+  añadir una entrada, nada más. Tres datos (distancia, elevación e inclinación) se cargan del
+  historial de manejos oficial del M20 con respaldo local si la red falla; el cuarto, el tiempo
+  de luz Tierra→Marte, se calcula en vivo resolviendo las órbitas de ambos planetas con
+  elementos keplerianos del JPL, sin tocar la red, y se refresca cada 30 s.</p>
+
+  <figure>
+    <div class="fig-scroll">
+      <svg class="dg" viewBox="0 0 780 312" role="img" aria-label="Flujo de telemetría: la NASA MMGIS provee los waypoints del M20 en vivo; si falla la red se usa el respaldo local en public/data; los elementos keplerianos del JPL, constantes en el código, alimentan el cálculo local. Las tres fuentes llegan a la lista DATOS, una declaración por dato con nombre, unidad, proveedor y forma de medir; desde esa lista se construye solo el panel de misión, con un tile por dato y sparkline en Canvas 2D, alternado con la tecla T.">
+        <defs>
+          <marker id="ar4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" fill="context-stroke" />
+          </marker>
+          <marker id="ar4a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" fill="var(--accent)" />
+          </marker>
+        </defs>
+        <rect class="box" x="20" y="28" width="230" height="64" rx="8" />
+        <text class="t" x="36" y="50">NASA MMGIS</text>
+        <text class="s" x="36" y="68">waypoints del M20</text>
+        <text class="s" x="36" y="82">mars.nasa.gov · en vivo</text>
+        <rect class="box" x="20" y="128" width="230" height="56" rx="8" />
+        <text class="t" x="36" y="150">respaldo local</text>
+        <text class="s" x="36" y="168">/public/data/M20_waypoints.json</text>
+        <rect class="box" x="20" y="220" width="230" height="64" rx="8" />
+        <text class="t" x="36" y="242">elementos keplerianos JPL</text>
+        <text class="s" x="36" y="260">constantes en el código</text>
+        <text class="s" x="36" y="274">cálculo local, sin red</text>
+        <rect class="box accbox" x="340" y="104" width="190" height="104" rx="8" />
+        <text class="t" x="356" y="130">lista DATOS</text>
+        <text class="s" x="356" y="148">una declaración</text>
+        <text class="s" x="356" y="162">por dato: nombre,</text>
+        <text class="s" x="356" y="176">unidad, proveedor,</text>
+        <text class="s" x="356" y="190">forma de medir</text>
+        <rect class="box" x="590" y="84" width="170" height="144" rx="8" />
+        <text class="t" x="606" y="108">panel #mision</text>
+        <text class="s" x="606" y="128">un tile por dato</text>
+        <text class="s" x="606" y="144">sparkline Canvas 2D</text>
+        <text class="s" x="606" y="160">crosshair + lectura</text>
+        <text class="s" x="606" y="176">formato es-ES</text>
+        <text class="s" x="606" y="192">tecla T ⇄ visible</text>
+        <line class="flow" x1="250" y1="60" x2="340" y2="125" marker-end="url(#ar4)" />
+        <text class="lbl" x="295" y="82" text-anchor="middle">fetch en vivo</text>
+        <line class="flow acc" x1="250" y1="156" x2="340" y2="156" stroke-dasharray="5 5" marker-end="url(#ar4a)" />
+        <text class="lbl" x="295" y="146" text-anchor="middle">si falla la red</text>
+        <line class="flow" x1="250" y1="252" x2="340" y2="187" marker-end="url(#ar4)" />
+        <text class="lbl" x="284" y="240" text-anchor="middle">cálculo local</text>
+        <line class="flow" x1="530" y1="156" x2="590" y2="156" marker-end="url(#ar4)" />
+        <text class="lbl" x="560" y="136" text-anchor="middle">el panel se</text>
+        <text class="lbl" x="560" y="150" text-anchor="middle">construye solo</text>
+      </svg>
+    </div>
+    <figcaption>Las tres fuentes convergen en la lista declarativa; el panel no sabe de dónde vienen los datos, solo los recorre. La flecha discontinua es el respaldo local que cubre un fallo de red.</figcaption>
+  </figure>
+</section>
+
+<section id="estructura">
+  <h2>Estructura del repositorio</h2>
+  <pre>index.html                <span class="c">shell de la app: loader, ayuda y estilos del panel</span>
+src/main.js               <span class="c">escena, terreno, rover, conducción y bucle de render</span>
+src/mision.js             <span class="c">telemetría: 4 datos reales + sparklines interactivas</span>
+scripts/check.mjs         <span class="c">verificación automatizada con Playwright</span>
+scripts/inspect-glb.mjs   <span class="c">utilidad: árbol de nodos y dimensiones de un GLB</span>
+public/models/            <span class="c">perseverance.glb — modelo oficial NASA (Draco)</span>
+public/draco/             <span class="c">decodificador Draco servido localmente</span>
+public/data/              <span class="c">M20_waypoints.json — respaldo del historial</span></pre>
+</section>
+
+<section id="uso">
+  <h2>Cómo ejecutarlo y verificarlo</h2>
+  <pre>npm install
+npm run dev       <span class="c"># → http://localhost:5173</span>
+npm run check     <span class="c"># verificación Playwright (con dev corriendo)</span>
+npm run build     <span class="c"># build de producción</span></pre>
+
+  <p>Controles dentro de la simulación:</p>
+  <table>
+    <thead>
+      <tr><th>Tecla</th><th>Acción</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><kbd>W</kbd> / <kbd>S</kbd> o ↑ / ↓</td><td>avanzar y retroceder (la velocidad se suaviza, no es binaria)</td></tr>
+      <tr><td><kbd>A</kbd> / <kbd>D</kbd> o ← / →</td><td>girar — también sobre el propio eje, como el rover real</td></tr>
+      <tr><td><kbd>T</kbd></td><td>ocultar y mostrar el panel de control de misión</td></tr>
+      <tr><td>ratón</td><td>parallax sutil sobre la cámara perseguidora</td></tr>
+    </tbody>
+  </table>
+
+  <p><code>npm run check</code> abre la página en el Chrome del sistema (sin descargar
+  navegadores) y la verifica de punta a punta:</p>
+  <ul>
+    <li>Espera a que la escena marque <code>window.__marteReady</code> — 10 frames renderizados tras cargar el modelo.</li>
+    <li>Exige <code>window.__misionLista</code> con los 4 datos: nombre, unidad y proveedor cada uno, valor numérico dentro de un rango real de la misión (distancia 20–2000 km, elevación −4500 a −500 m, inclinación 0–45°, luz 3–23 min) y una serie de al menos 50 puntos.</li>
+    <li>Comprueba que la tecla <kbd>T</kbd> oculte y vuelva a mostrar el panel.</li>
+    <li>Guarda <code>screenshot.png</code> y falla si la consola tiene un solo error.</li>
+  </ul>
+  <aside>
+    <p>El único fallo tolerado es que el fetch en vivo a la NASA no responda — red caída o CORS —
+    siempre que los 4 datos hayan cargado desde el respaldo local. Cualquier otro error de
+    consola sigue siendo fatal.</p>
+  </aside>
+</section>
+
+<footer>
+  <p>Modelo 3D y waypoints de la misión: NASA/JPL-Caltech (vía MMGIS). Elementos keplerianos
+  aproximados: JPL, válidos 1800–2050. El patrón del panel de telemetría sigue a Open MCT
+  (NASA Ames). Proyecto educativo sin afiliación con la NASA.</p>
+</footer>
+
+</div>
+</body>
+</html>
