@@ -1,308 +1,68 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Perseverance en Marte — Fase 3</title>
-<style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #b98a5e; }
-  canvas { display: block; }
-  #hud {
-    position: fixed; top: 16px; left: 16px; z-index: 10;
-    font-family: system-ui, sans-serif; color: #fff;
-    background: rgba(20, 12, 8, 0.55); backdrop-filter: blur(6px);
-    padding: 10px 14px; border-radius: 10px; max-width: 300px;
-  }
-  #hud h1 { margin: 0 0 4px; font-size: 15px; letter-spacing: 0.5px; }
-  #hud p  { margin: 0; font-size: 12px; opacity: 0.85; line-height: 1.5; }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:," /><!-- evita el 404 de favicon.ico en la consola -->
+  <title>Perseverance en Marte</title>
+  <style>
+    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #d9a066; }
+    canvas { display: block; }
+    #cargando {
+      position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+      font: 500 18px/1.4 system-ui, sans-serif; color: #3a2010;
+      background: rgba(217, 160, 102, 0.92); z-index: 10;
+      letter-spacing: 0.02em;
+    }
+    #ayuda {
+      position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+      font: 500 14px/1.4 system-ui, sans-serif; color: #fff;
+      background: rgba(42, 24, 14, 0.62); padding: 8px 16px; border-radius: 999px;
+      letter-spacing: 0.03em; user-select: none; z-index: 5;
+    }
+    #ayuda b { font-weight: 700; color: #ffd9a8; }
+
+    /* ---------- Control de misión (telemetría estilo Open MCT) ---------- */
+    #mision {
+      position: fixed; top: 16px; left: 16px; z-index: 5;
+      width: min(336px, calc(100vw - 32px));
+      max-height: calc(100vh - 32px); overflow-y: auto;
+      border-radius: 12px; user-select: none;
+      background: rgba(25, 25, 25, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+      color: #efefef;
+      font: 400 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    #mision.oculto { display: none; }
+    #mision .mision-cabecera {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 10px 14px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      position: sticky; top: 0; background: inherit;
+    }
+    #mision .mision-titulo h2 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.02em; }
+    #mision .estado { margin: 2px 0 0; font-size: 10.5px; color: #9c9c9c; display: flex; align-items: center; gap: 5px; }
+    #mision .punto { width: 7px; height: 7px; border-radius: 50%; background: #0aac23; flex: none; }
+    #mision .chip {
+      font-size: 10px; font-weight: 600; color: #9c9c9c;
+      border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 5px;
+      padding: 1px 7px; letter-spacing: 0.06em; white-space: nowrap;
+    }
+    #mision .dato { padding: 10px 14px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+    #mision .dato:last-child { border-bottom: none; }
+    #mision .dato.sin-datos { opacity: 0.55; }
+    #mision .fila-nombre { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    #mision .nombre { margin: 0; font-size: 13px; font-weight: 600; }
+    #mision .proveedor { margin: 2px 0 6px; font-size: 10.5px; color: #9c9c9c; }
+    #mision .valor { margin: 0 0 6px; font-size: 22px; font-weight: 600; line-height: 1.1; }
+    #mision .spark { display: block; width: 100%; height: 44px; cursor: crosshair; }
+    #mision .spark:focus-visible { outline: 2px solid #9c9c9c; outline-offset: 2px; }
+    #mision .frase { margin: 6px 0 0; font-size: 11.5px; color: #9c9c9c; }
+  </style>
 </head>
 <body>
-<div id="hud">
-  <h1>🛰️ Perseverance · Cráter Jezero</h1>
-  <p>Fase 3 — Rover Perseverance: cuerpo, 6 ruedas con suspensión rocker-bogie, mástil con Mastcam-Z y SuperCam, brazo robótico con taladro y RTG trasero. La conducción llega en la Fase 4.</p>
-</div>
-
-<script type="importmap">
-{
-  "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-  }
-}
-</script>
-
-<script type="module">
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-
-// ---------- Escena ----------
-const scene = new THREE.Scene();
-// El cielo marciano es color "butterscotch" (ámbar pálido), no azul.
-const COLOR_CIELO = new THREE.Color('#c99e6e');
-scene.background = COLOR_CIELO;
-scene.fog = new THREE.FogExp2(COLOR_CIELO, 0.012); // polvo en la atmósfera
-
-// ---------- Cámara ----------
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 500);
-camera.position.set(8, 5, 10);
-
-// ---------- Renderizador ----------
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-document.body.appendChild(renderer.domElement);
-
-// ---------- Controles de cámara ----------
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 1, 0);
-controls.enableDamping = true;
-controls.maxPolarAngle = Math.PI / 2 - 0.05; // no bajar del horizonte
-controls.minDistance = 3;
-controls.maxDistance = 80;
-
-// ---------- Luces ----------
-// El "sol" de Marte: luz direccional cálida y algo baja, como en Jezero.
-const sol = new THREE.DirectionalLight('#fff2df', 2.2);
-sol.position.set(25, 18, 12);
-sol.castShadow = true;
-sol.shadow.mapSize.set(2048, 2048);
-sol.shadow.camera.left = -40;
-sol.shadow.camera.right = 40;
-sol.shadow.camera.top = 40;
-sol.shadow.camera.bottom = -40;
-scene.add(sol);
-
-// Con la atmósfera tan delgada hay poca luz difusa: ambiente tenue.
-scene.add(new THREE.AmbientLight('#c9a682', 0.45));
-
-// ---------- Ruido procedural (el "motor" del relieve) ----------
-function hash(x, y) {
-  // pseudo-aleatorio determinista entre 0 y 1 para cada coordenada
-  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
-  return s - Math.floor(s);
-}
-function ruido(x, y) {
-  // valor suavizado: interpola los 4 hashes de la celda (ruido de valor)
-  const xi = Math.floor(x), yi = Math.floor(y);
-  const xf = x - xi, yf = y - yi;
-  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
-  const a = hash(xi, yi),     b = hash(xi + 1, yi);
-  const c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
-  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
-}
-function fbm(x, y) {
-  // suma de octavas de ruido: colinas grandes + detalle fino encima
-  let valor = 0, amp = 1, frec = 1, total = 0;
-  for (let o = 0; o < 4; o++) {
-    valor += ruido(x * frec, y * frec) * amp;
-    total += amp; amp *= 0.5; frec *= 2;
-  }
-  return valor / total;
-}
-// Altura del terreno en (x, z). El centro se aplana: zona de aterrizaje del rover.
-function alturaTerreno(x, z) {
-  const zonaLlana = Math.exp(-(x * x + z * z) / 150); // 1 en el centro, 0 lejos
-  const h = (fbm(x * 0.03 + 5.2, z * 0.03 + 5.2) - 0.5) * 9    // colinas
-          + (fbm(x * 0.15 + 9.7, z * 0.15 + 9.7) - 0.5) * 1.4; // rugosidad
-  return h * (1 - zonaLlana * 0.9);
-}
-
-// ---------- Terreno de Marte ----------
-const geoTerreno = new THREE.PlaneGeometry(200, 200, 160, 160);
-geoTerreno.rotateX(-Math.PI / 2); // acostar el plano: queda orientado en XZ
-const pos = geoTerreno.attributes.position;
-const colores = [];
-const cBajo  = new THREE.Color('#6e3d22'); // roca expuesta en las hondonadas
-const cMedio = new THREE.Color('#a05a33'); // el ocre clásico de Marte
-const cAlto  = new THREE.Color('#cf9058'); // arenas claras en las crestas
-for (let i = 0; i < pos.count; i++) {
-  const x = pos.getX(i), z = pos.getZ(i);
-  const h = alturaTerreno(x, z);
-  pos.setY(i, h);
-  // color según altura: oscuro abajo, claro arriba (con clamp por seguridad)
-  const t = THREE.MathUtils.clamp(h / 4.5, -1, 1);
-  const c = t < 0
-    ? cBajo.clone().lerp(cMedio, 1 + t)
-    : cMedio.clone().lerp(cAlto, t);
-  // moteado sutil con ruido para que el suelo no se vea "plano"
-  c.multiplyScalar(0.92 + ruido(x * 0.4, z * 0.4) * 0.16);
-  colores.push(c.r, c.g, c.b);
-}
-geoTerreno.setAttribute('color', new THREE.Float32BufferAttribute(colores, 3));
-geoTerreno.computeVertexNormals();
-const terreno = new THREE.Mesh(
-  geoTerreno,
-  new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })
-);
-terreno.receiveShadow = true;
-scene.add(terreno);
-
-// ---------- Rocas dispersas ----------
-const geosRoca = [
-  new THREE.DodecahedronGeometry(1, 0),
-  new THREE.IcosahedronGeometry(1, 0)
-];
-const matsRoca = ['#7a5a45', '#8a6a50', '#6b4a35'].map(c =>
-  new THREE.MeshStandardMaterial({ color: c, roughness: 1, flatShading: true })
-);
-const rocas = new THREE.Group();
-for (let i = 0; i < 70; i++) {
-  const ang = Math.random() * Math.PI * 2;
-  const dist = 6 + Math.random() * 75; // nunca dentro de la zona de aterrizaje
-  const x = Math.cos(ang) * dist, z = Math.sin(ang) * dist;
-  const tam = 0.15 + Math.random() ** 2.5 * 1.8; // muchas pequeñas, pocas grandes
-  const roca = new THREE.Mesh(geosRoca[i % 2], matsRoca[i % 3]);
-  roca.scale.set(
-    tam * (0.7 + Math.random() * 0.6),
-    tam * (0.5 + Math.random() * 0.5),
-    tam * (0.7 + Math.random() * 0.6)
-  );
-  roca.position.set(x, alturaTerreno(x, z) + tam * 0.3, z);
-  roca.rotation.set(
-    Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI
-  );
-  roca.castShadow = roca.receiveShadow = true;
-  rocas.add(roca);
-}
-scene.add(rocas);
-
-// ---------- Rover Perseverance (Fase 3) ----------
-// Escala real aproximada: 3 m largo × 2.7 m ancho × 2.2 m alto.
-// Materiales: cuerpo blanco-técnico, detalles dorados (kapton) y aluminio en ruedas.
-const matCuerpo = new THREE.MeshStandardMaterial({ color: '#cfc8bd', roughness: 0.6, metalness: 0.2 });
-const matOro    = new THREE.MeshStandardMaterial({ color: '#c9a227', roughness: 0.35, metalness: 0.8 });
-const matOscuro = new THREE.MeshStandardMaterial({ color: '#3a3a3d', roughness: 0.8 });
-const matRueda  = new THREE.MeshStandardMaterial({ color: '#8f8f94', roughness: 0.55, metalness: 0.6 });
-
-function caja(w, h, d, mat, x, y, z) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-  m.position.set(x, y, z);
-  m.castShadow = m.receiveShadow = true;
-  return m;
-}
-function cilindro(r, h, mat, x, y, z, axis = 'y') {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 20), mat);
-  if (axis === 'z') m.rotateX(Math.PI / 2);
-  if (axis === 'x') m.rotateZ(Math.PI / 2);
-  m.position.set(x, y, z);
-  m.castShadow = m.receiveShadow = true;
-  return m;
-}
-
-const rover = new THREE.Group();
-const BASE = alturaTerreno(0, 0); // el rover apoya en la zona de aterrizaje
-
-// --- Cuerpo (deck) ---
-// Chasis principal + "panza" más estrecha, como el cuerpo escalonado del real.
-const cuerpo = new THREE.Group();
-cuerpo.add(caja(1.6, 0.45, 2.2, matCuerpo, 0, 0.9, 0));       // deck superior (WHC)
-cuerpo.add(caja(1.1, 0.35, 1.9, matCuerpo, 0, 0.62, 0));      // cuerpo inferior
-cuerpo.add(caja(1.62, 0.06, 2.22, matOro, 0, 1.14, 0));       // placas doradas (kapton)
-rover.add(cuerpo);
-
-// --- Mástil con cámaras (Mastcam-Z + SuperCam), ~2 m de altura ---
-const mastil = new THREE.Group();
-mastil.add(cilindro(0.05, 1.0, matOscuro, 0, 1.6, 0.55));     // tubo del mástil
-mastil.add(caja(0.34, 0.16, 0.3, matCuerpo, 0, 2.14, 0.55));  // cabeza del mástil
-mastil.add(cilindro(0.05, 0.14, matOscuro, -0.08, 2.24, 0.68, 'z')); // lente Mastcam-Z izq
-mastil.add(cilindro(0.05, 0.14, matOscuro,  0.08, 2.24, 0.68, 'z')); // lente Mastcam-Z der
-mastil.add(cilindro(0.07, 0.2,  matOscuro, 0, 2.22, 0.42, 'z'));     // "ojo" del SuperCam (tubo mayor)
-mastil.add(caja(0.1, 0.12, 0.1, matOro, 0, 1.25, 0.62));      // actuador dorado del mástil
-rover.add(mastil);
-
-// --- Brazo robótico (2.1 m): hombro → codo → muñeca con taladro ---
-const brazo = new THREE.Group();
-brazo.position.set(-0.45, 0.85, -0.75);                       // hombro, lado izquierdo delantero
-const seg1 = new THREE.Group();                                // segmento hombro→codo
-seg1.add(cilindro(0.06, 0.9, matOscuro, 0, -0.45, 0, 'x'));
-seg1.rotation.z = -0.5;                                        // inclinado hacia delante/abajo
-brazo.add(seg1);
-const seg2 = new THREE.Group();                                // segmento codo→muñeca
-seg2.position.set(-0.85, -0.2, 0);
-seg2.add(cilindro(0.05, 0.8, matOscuro, 0, -0.4, 0, 'x'));
-seg2.rotation.z = 0.9;                                         // el codo dobla hacia abajo
-const mano = new THREE.Group();                                // "turret" con herramientas
-mano.position.set(-0.75, -0.35, 0);
-mano.add(caja(0.18, 0.18, 0.18, matCuerpo, 0, 0, 0));
-mano.add(cilindro(0.03, 0.3, matOro, 0, -0.2, 0.06));         // taladro (corer)
-seg2.add(mano);
-brazo.add(seg2);
-rover.add(brazo);
-
-// --- RTG (generador nuclear) en la parte trasera ---
-const rtg = new THREE.Group();
-rtg.position.set(0, 1.0, -1.25);
-rtg.add(cilindro(0.22, 0.6, matOscuro, 0, 0, 0, 'z'));        // cuerpo cilíndrico del MMRTG
-rtg.add(cilindro(0.24, 0.1, matOro, 0, 0, 0.32, 'z'));        // brida dorada
-for (let i = 0; i < 8; i++) {                                  // aletas de disipación
-  const aleta = caja(0.02, 0.5, 0.34, matOscuro, 0, 0, 0);
-  aleta.rotation.z = (i / 8) * Math.PI * 2;
-  const r = 0.26;
-  aleta.position.set(Math.cos(aleta.rotation.z) * r, Math.sin(aleta.rotation.z) * r, 0);
-  rtg.add(aleta);
-}
-rover.add(rtg);
-
-// --- 6 ruedas con suspensión rocker-bogie simplificada ---
-// Cada lado: un "bogie" trasero con 2 ruedas y un brazo delantero (rocker).
-// Las ruedas del Perseverance son de aluminio, 20 cm de ancho, ~52 cm de diámetro.
-const RUEDA_R = 0.26, RUEDA_ANCHO = 0.2;
-const ruedas = []; // guardamos las 6 para girarlas en la Fase 4
-
-function crearRueda(x, y, z) {
-  const g = new THREE.CylinderGeometry(RUEDA_R, RUEDA_R, RUEDA_ANCHO, 18);
-  g.rotateZ(Math.PI / 2); // eje de giro en X (lateral)
-  const r = new THREE.Mesh(g, matRueda);
-  r.position.set(x, y, z);
-  r.castShadow = r.receiveShadow = true;
-  // "grouser": aletas perimetrales del neumático metálico, en 9 ángulos
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2;
-    const t = caja(0.03, RUEDA_R * 2 * 0.95, 0.05, matOscuro, 0, 0, 0);
-    t.position.set(0, Math.cos(a) * RUEDA_R * 0.5, Math.sin(a) * RUEDA_R * 0.5);
-    t.rotation.x = a;
-    r.add(t);
-  }
-  ruedas.push(r);
-  return r;
-}
-
-const suspension = new THREE.Group();
-const LADO = 1.05; // semiancho del cuerpo a la mitad de las ruedas
-for (const lado of [-1, 1]) {
-  // Bogie trasero: tubo en V con 2 ruedas
-  suspension.add(cilindro(0.035, 1.1, matOscuro, lado * (LADO - 0.12), 0.45, 0.55, 'z'));
-  suspension.add(cilindro(0.035, 0.9, matOscuro, lado * (LADO - 0.12), 0.4, -0.85, 'z'));
-  crearRueda(lado * LADO, RUEDA_R, 1.15);   // delantera (en su propio brazo)
-  crearRueda(lado * LADO, RUEDA_R, 0.45);   // central (pivote del bogie)
-  crearRueda(lado * LADO, RUEDA_R, -1.15);  // trasera
-  // Rocker delantero: brazo que baja del cuerpo a la rueda delantera
-  suspension.add(cilindro(0.04, 0.7, matOscuro, lado * (LADO - 0.15), 0.55, 0.9, 'z'));
-}
-rover.add(suspension);
-
-rover.position.set(0, BASE, 0);
-scene.add(rover);
-
-// ---------- Bucle de animación ----------
-const reloj = new THREE.Clock();
-function animar() {
-  requestAnimationFrame(animar);
-  const dt = reloj.getDelta();
-  controls.update(dt);
-  renderer.render(scene, camera);
-}
-animar();
-
-// ---------- Redimensionar ----------
-addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-});
-</script>
+  <div id="cargando">Cargando el Perseverance…</div>
+  <div id="ayuda"><b>W A S D</b> o flechas — conducir &nbsp;·&nbsp; <b>A/D</b> giran también en el sitio &nbsp;·&nbsp; <b>T</b> control de misión</div>
+  <script type="module" src="/src/main.js"></script>
 </body>
 </html>
